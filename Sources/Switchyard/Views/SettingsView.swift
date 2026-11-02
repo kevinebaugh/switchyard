@@ -19,6 +19,8 @@ struct SettingsView: View {
     @State private var systemError: String?
     @State private var notificationAccess: Notifier.Access?
     @State private var copiedDiagnostics = false
+    @State private var isReplacingKey = false
+    @State private var confirmingKeyRemoval = false
 
     @State private var showsAdvanced: Bool
 
@@ -72,11 +74,36 @@ struct SettingsView: View {
             }
 
             Section("Jev") {
-                HStack {
-                    SecureField(router.hasAPIKey ? "API key saved in Keychain" : "TypeSafe API key", text: $apiKeyDraft)
-                        .onSubmit(saveKey)
-                    Button(router.hasAPIKey && apiKeyDraft.isEmpty ? "Remove" : "Save", action: saveKey)
-                        .disabled(!router.hasAPIKey && apiKeyDraft.isEmpty)
+                LabeledContent("TypeSafe API key") {
+                    if router.hasAPIKey && !isReplacingKey {
+                        HStack {
+                            Label("Saved in Keychain", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Button("Replace…") { isReplacingKey = true }
+                            Button("Remove…") { confirmingKeyRemoval = true }
+                        }
+                    } else {
+                        HStack {
+                            SecureField("TypeSafe API key", text: $apiKeyDraft, prompt: Text("Paste your key"))
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .frame(minWidth: 160)
+                                .onSubmit(saveKey)
+                            Button("Save", action: saveKey)
+                                .disabled(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            if isReplacingKey {
+                                Button("Cancel") {
+                                    apiKeyDraft = ""
+                                    isReplacingKey = false
+                                }
+                            }
+                        }
+                    }
+                }
+                .confirmationDialog("Remove your TypeSafe key?", isPresented: $confirmingKeyRemoval) {
+                    Button("Remove Key", role: .destructive) { router.setAPIKey("") }
+                } message: {
+                    Text("Switchyard will ask where new sites go instead of letting Jev pick. Your rules stay.")
                 }
                 if !router.hasAPIKey {
                     HStack {
@@ -130,12 +157,7 @@ struct SettingsView: View {
 
             Section("Advanced", isExpanded: $showsAdvanced) {
                 LabeledContent("Learn a rule at confidence") {
-                    HStack {
-                        Slider(value: $settings.profileThreshold, in: 0.5...0.95, step: 0.05)
-                        Text(String(format: "%.2f", settings.profileThreshold))
-                            .monospacedDigit()
-                            .frame(width: 34)
-                    }
+                    ThresholdSlider(value: $settings.profileThreshold)
                 }
                 .disabled(!router.hasAPIKey)
                 Toggle("Also notify when Jev is unsure", isOn: $settings.notifyLowConfidence)
@@ -163,6 +185,8 @@ struct SettingsView: View {
                     HStack {
                         TextField("URL", text: $testURL, prompt: Text("https://…"))
                             .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .frame(minWidth: 200)
                             .onSubmit(runTest)
                         Button(isTesting ? "…" : "Test", action: runTest)
                             .disabled(isTesting || URL(string: testURL)?.host == nil)
@@ -293,9 +317,12 @@ struct SettingsView: View {
         withAnimation { copiedDiagnostics = false }
     }
 
+    /// Saves a pasted key. An empty field never removes the saved key; that's Remove….
     private func saveKey() {
+        guard !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         router.setAPIKey(apiKeyDraft)
         apiKeyDraft = ""
+        isReplacingKey = false
     }
 
     private func runTest() {
@@ -314,6 +341,53 @@ struct SettingsView: View {
             testResult = lines.joined(separator: "\n")
             isTesting = false
         }
+    }
+}
+
+/// The confidence slider: moves in steps of 0.05, and sticks to the default (marked under the
+/// track) when dragged near it, with a light haptic tick.
+private struct ThresholdSlider: View {
+    @Binding var value: Double
+    private let range = 0.5...0.95
+    private let defaultValue = DecisionPolicy.defaultProfileThreshold
+    /// How close a drag has to come to the default to snap to it.
+    private let pull = 0.03
+
+    private var isDefault: Bool { abs(value - defaultValue) < 0.001 }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Slider(value: Binding(get: { value }, set: snap), in: range)
+                .overlay(alignment: .bottomLeading) {
+                    GeometryReader { geometry in
+                        // The thumb's centre travels between the track's ends, inset by its radius.
+                        let inset = 10.0
+                        let fraction = (defaultValue - range.lowerBound) / (range.upperBound - range.lowerBound)
+                        Capsule()
+                            .fill(isDefault ? Color.accentColor : Color.secondary.opacity(0.6))
+                            .frame(width: 2, height: 5)
+                            .position(x: inset + fraction * (geometry.size.width - 2 * inset), y: geometry.size.height + 3)
+                    }
+                    .allowsHitTesting(false)
+                }
+                .accessibilityValue(isDefault ? "\(String(format: "%.2f", value)), default" : String(format: "%.2f", value))
+            Text(isDefault ? "Default" : String(format: "%.2f", value))
+                .monospacedDigit()
+                .foregroundStyle(isDefault ? .secondary : .primary)
+                .frame(width: 52, alignment: .trailing)
+                .onTapGesture(count: 2) { value = defaultValue }
+                .help("\(String(format: "%.2f", defaultValue)) is the default. Double-click to reset.")
+        }
+    }
+
+    private func snap(_ raw: Double) {
+        let snapped = abs(raw - defaultValue) < pull ? defaultValue : (raw * 20).rounded() / 20
+        let clamped = min(max(snapped, range.lowerBound), range.upperBound)
+        guard abs(clamped - value) > 0.001 else { return }
+        if abs(clamped - defaultValue) < 0.001 {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+        value = clamped
     }
 }
 

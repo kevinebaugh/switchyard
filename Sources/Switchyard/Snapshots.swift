@@ -226,6 +226,17 @@ enum Snapshots {
                 .environmentObject(HistoryStore.shared)
             writeBothAppearances(view, size: NSSize(width: 460, height: height), to: directory, name: name)
         }
+        // With a key (the isolated keychain entry), then back to none for the other screens.
+        Router.shared.setAPIKey("snapshot-key")
+        let withKey = SettingsView()
+            .frame(width: 460, height: 860)
+            .environmentObject(Router.shared)
+            .environmentObject(RuleStore.shared)
+            .environmentObject(ProfilesMonitor.shared)
+            .environmentObject(AppSettings.shared)
+            .environmentObject(HistoryStore.shared)
+        writeBothAppearances(withKey, size: NSSize(width: 460, height: 860), to: directory, name: "settings-key")
+        Router.shared.setAPIKey("")
     }
 
     /// The support reminder card at the top of Recent.
