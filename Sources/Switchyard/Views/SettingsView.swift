@@ -397,7 +397,8 @@ private struct ThresholdSlider: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Slider(value: Binding(get: { value }, set: snap), in: range)
+            // A closure, not `set: snap`: passing the method crashes Swift 6.3's compiler (CI).
+            Slider(value: Binding(get: { value }, set: { snap($0) }), in: range)
                 .overlay(alignment: .bottomLeading) {
                     GeometryReader { geometry in
                         // The thumb's centre travels between the track's ends, inset by its radius.
