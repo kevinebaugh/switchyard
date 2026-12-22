@@ -39,6 +39,8 @@ Some links belong in a desktop app, not a browser. Turn apps on in **Settings â†
 | Spotify | Tracks, albums, artists, playlists, episodes and shows |
 | Apple Music, Apple Podcasts | Albums, songs, artists, playlists, stations; podcasts |
 
+This works for links you click in other apps (Slack, Messages, Mailâ€¦), including ones wrapped in a Google, Outlook Safe Links or Slack redirect. A link you click *inside* a web page stays with the browser, which never hands it to Switchyard.
+
 An app that's on goes ahead of every rule. If it can't open a link, or sends it back ("open in browser"), the link is routed to a browser as usual.
 
 ## How a link is routed

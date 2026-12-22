@@ -46,14 +46,34 @@ public enum LinkApp: String, CaseIterable, Codable, Sendable, Identifiable {
         public let app: LinkApp
         /// What to hand the app: its own link format, or the web link when it takes those.
         public let url: URL
+        /// The web link itself, out of any redirect it came wrapped in.
+        public let link: URL
     }
 
     /// The app a web link belongs to, if any (whether or not it's installed or turned on).
     public static func match(_ url: URL) -> Match? {
+        let link = unwrapped(url)
         for app in allCases {
-            if let appURL = app.appURL(for: url) { return Match(app: app, url: appURL) }
+            if let appURL = app.appURL(for: link) { return Match(app: app, url: appURL, link: link) }
         }
         return nil
+    }
+
+    /// The link inside a redirect: Google's (links copied from Calendar or Gmail), Outlook's Safe
+    /// Links, and Slack's. Anything else is returned as it is.
+    static func unwrapped(_ url: URL) -> URL {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let host = components.host?.lowercased() else { return url }
+        let names: [String]
+        if ["google.com", "www.google.com"].contains(host), components.path == "/url" {
+            names = ["q", "url"]
+        } else if host.hasSuffix(".safelinks.protection.outlook.com") || (host == "slack-redir.net" && components.path == "/link") {
+            names = ["url"]
+        } else {
+            return url
+        }
+        let target = names.lazy.compactMap { name in components.queryItems?.first { $0.name == name }?.value }.first
+        return target.flatMap(URL.init(string:)) ?? url
     }
 
     /// The link in the form this app opens, or nil if it isn't one of its links.
@@ -129,16 +149,16 @@ public struct AppLinkGuard: Sendable {
 
     /// False when the link came from the app itself, or was handed over moments ago (the sender
     /// isn't always known).
-    public func allows(_ match: LinkApp.Match, link: URL, from sourceBundleID: String?, now: Date = Date()) -> Bool {
+    public func allows(_ match: LinkApp.Match, from sourceBundleID: String?, now: Date = Date()) -> Bool {
         if let sourceBundleID, match.app.bundleIdentifiers.contains(where: { $0.caseInsensitiveCompare(sourceBundleID) == .orderedSame }) {
             return false
         }
-        return handedOver[link].map { now.timeIntervalSince($0) >= Self.window } ?? true
+        return handedOver[match.link].map { now.timeIntervalSince($0) >= Self.window } ?? true
     }
 
-    public mutating func recordHandover(of link: URL, now: Date = Date()) {
+    public mutating func recordHandover(of match: LinkApp.Match, now: Date = Date()) {
         handedOver = handedOver.filter { now.timeIntervalSince($0.value) < Self.window }
-        handedOver[link] = now
+        handedOver[match.link] = now
     }
 }
 

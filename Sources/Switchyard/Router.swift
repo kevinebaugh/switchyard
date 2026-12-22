@@ -176,8 +176,8 @@ final class Router: ObservableObject {
         touchActivity()
 
         if forcedProfile == nil, let match = appMatch(for: url),
-           appLinkGuard.allows(match, link: url, from: source?.bundleID),
-           await openInApp(match, link: url, source: source, started: started) {
+           appLinkGuard.allows(match, from: source?.bundleID),
+           await openInApp(match, source: source, started: started) {
             return
         }
 
@@ -315,19 +315,19 @@ final class Router: ObservableObject {
 
     /// Hands the link to its app and records it. False when that failed: the link is then routed
     /// to a browser as usual, so it's never lost.
-    private func openInApp(_ match: LinkApp.Match, link url: URL, source: SourceApp?, started: ContinuousClock.Instant) async -> Bool {
+    private func openInApp(_ match: LinkApp.Match, source: SourceApp?, started: ContinuousClock.Instant) async -> Bool {
         let milliseconds = started.duration(to: ContinuousClock.now).milliseconds
         // Before opening: the app can send the link back before the open returns.
-        appLinkGuard.recordHandover(of: url)
+        appLinkGuard.recordHandover(of: match)
         do {
             try await AppLinkOpener.open(match)
         } catch {
             log.error("Couldn't open \(match.app.displayName, privacy: .public): \(error.localizedDescription, privacy: .public)")
             return false
         }
-        let record = RoutingRecord(url: url, profileName: match.app.displayName, decision: .app(match.app),
+        let record = RoutingRecord(url: match.link, profileName: match.app.displayName, decision: .app(match.app),
                                    latencyMilliseconds: milliseconds, sourceApp: source)
-        status = "\(url.displayHost) → \(record.profileName) (\(record.decision.badge), \(record.latencyLabel))"
+        status = "\(match.link.displayHost) → \(record.profileName) (\(record.decision.badge), \(record.latencyLabel))"
         history.add(record)
         refreshSuggestion()
         SupportReminder.shared.linkRouted()
@@ -607,7 +607,7 @@ final class Router: ObservableObject {
         guard let record = history.record(id: recordID) else { return }
         if case .app = record.decision, record.correctedTo == nil {
             if let match = LinkApp.match(record.url) {
-                appLinkGuard.recordHandover(of: record.url)
+                appLinkGuard.recordHandover(of: match)
                 if (try? await AppLinkOpener.open(match)) != nil { return }
             }
             _ = await open(record.url, in: fallbackProfileName)

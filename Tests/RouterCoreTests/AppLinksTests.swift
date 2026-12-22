@@ -17,7 +17,7 @@ import Testing
         ("https://podcasts.apple.com/us/podcast/name/id123", .podcasts, "https://podcasts.apple.com/us/podcast/name/id123"),
     ])
     func opensInItsApp(link: String, app: LinkApp, expected: String) {
-        #expect(LinkApp.match(url(link)) == LinkApp.Match(app: app, url: url(expected)))
+        #expect(LinkApp.match(url(link)) == LinkApp.Match(app: app, url: url(expected), link: url(link)))
     }
 
     @Test(arguments: [
@@ -32,24 +32,47 @@ import Testing
         #expect(LinkApp.match(url(link)) == nil)
     }
 
+    @Test(arguments: [
+        "https://www.google.com/url?q=https://us06web.zoom.us/j/123?pwd%3Dab.1&sa=D&source=calendar&usg=x",
+        "https://www.google.com/url?sa=t&url=https%3A%2F%2Fus06web.zoom.us%2Fj%2F123%3Fpwd%3Dab.1",
+        "https://nam02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fus06web.zoom.us%2Fj%2F123%3Fpwd%3Dab.1&data=05",
+        "https://slack-redir.net/link?url=https%3A%2F%2Fus06web.zoom.us%2Fj%2F123%3Fpwd%3Dab.1",
+    ])
+    func looksInsideRedirects(wrapped: String) throws {
+        let match = try #require(LinkApp.match(url(wrapped)))
+        #expect(match.url == url("zoomus://us06web.zoom.us/join?action=join&confno=123&pwd=ab.1"))
+        #expect(match.link == url("https://us06web.zoom.us/j/123?pwd=ab.1"))
+        // The app sending back the plain link is still recognised.
+        var loop = AppLinkGuard()
+        loop.recordHandover(of: match)
+        #expect(!loop.allows(try #require(LinkApp.match(match.link)), from: nil))
+    }
+
+    @Test(arguments: ["https://www.google.com/url?q=https://example.com", "https://www.google.com/search?q=https://zoom.us/j/1",
+                      "https://example.com/url?q=https://zoom.us/j/1", "https://www.google.com/url"])
+    func otherRedirectsStayInTheBrowser(link: String) {
+        #expect(LinkApp.match(url(link)) == nil)
+    }
+
     @Test func anAppsOwnLinksGoToTheBrowser() throws {
         let link = url("https://zoom.us/j/123")
         let match = try #require(LinkApp.match(link))
         let loop = AppLinkGuard()
-        #expect(!loop.allows(match, link: link, from: "us.zoom.xos"))
-        #expect(loop.allows(match, link: link, from: "com.tinyspeck.slackmacgap"))
-        #expect(loop.allows(match, link: link, from: nil))
+        #expect(!loop.allows(match, from: "us.zoom.xos"))
+        #expect(loop.allows(match, from: "com.tinyspeck.slackmacgap"))
+        #expect(loop.allows(match, from: nil))
     }
 
     @Test func aLinkThatComesStraightBackGoesToTheBrowser() throws {
         let link = url("https://zoom.us/j/123")
         let match = try #require(LinkApp.match(link))
+        let other = try #require(LinkApp.match(url("https://zoom.us/j/456")))
         let now = Date()
         var loop = AppLinkGuard()
-        loop.recordHandover(of: link, now: now)
-        #expect(!loop.allows(match, link: link, from: nil, now: now.addingTimeInterval(2)))
-        #expect(loop.allows(match, link: url("https://zoom.us/j/456"), from: nil, now: now.addingTimeInterval(2)))
-        #expect(loop.allows(match, link: link, from: nil, now: now.addingTimeInterval(AppLinkGuard.window)))
+        loop.recordHandover(of: match, now: now)
+        #expect(!loop.allows(match, from: nil, now: now.addingTimeInterval(2)))
+        #expect(loop.allows(other, from: nil, now: now.addingTimeInterval(2)))
+        #expect(loop.allows(match, from: nil, now: now.addingTimeInterval(AppLinkGuard.window)))
     }
 
     private func record(_ link: String, _ decision: Decision, to name: String = "Work") -> RoutingRecord {
