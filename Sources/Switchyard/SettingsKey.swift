@@ -25,6 +25,9 @@ enum SettingsKey: String, CaseIterable {
     /// Switchyard 2: whether Jev decides confident links, and the agreement streak (JSON).
     case jevTrust
     case dismissedDomainSuggestions
+    /// The desktop apps that open their own links (`LinkApp` raw values), and those turned down.
+    case openInApps
+    case dismissedAppLinkSuggestions
 
     /// Per-browser keys: a browser's profile order (Dia's is `diaProfileOrder`, from before
     /// other browsers), and whether setup has asked for its data folder.

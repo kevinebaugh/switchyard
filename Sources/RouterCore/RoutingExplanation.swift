@@ -76,6 +76,9 @@ public enum RoutingExplanation {
 
         case .explicit:
             return Line(text: "Opened in a named profile", needsAttention: false)
+
+        case .app:
+            return Line(text: "Opened in the app", needsAttention: false)
         }
     }
 

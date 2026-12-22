@@ -157,6 +157,26 @@ extension RoutingRecord {
     }
 }
 
+/// Where a link handed to a desktop app went: its icon and name.
+struct AppChip: View {
+    let app: LinkApp
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon = AppLinkOpener.icon(for: app) {
+                Image(nsImage: icon).resizable().frame(width: 14, height: 14)
+            }
+            Text(app.displayName)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(.quaternary, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("App: \(app.displayName)")
+    }
+}
+
 // MARK: - Recent
 
 struct RecentView: View {
@@ -207,6 +227,16 @@ struct RecentView: View {
                         )
                         Divider()
                     }
+                    if let app = router.appLinkSuggestion {
+                        SuggestionBanner(
+                            symbol: "macwindow",
+                            title: "Open \(app.displayName) links in the \(app.displayName) app?",
+                            detail: "They'll skip the browser, ahead of any rule. You can change this in Settings.",
+                            accept: "Open in App", accepted: { router.setOpensInApp(app, true) },
+                            dismissed: { router.setOpensInApp(app, false) }
+                        )
+                        Divider()
+                    }
                     if let suggestion = router.appRuleSuggestion {
                         AppRuleSuggestionBanner(suggestion: suggestion)
                         Divider()
@@ -228,6 +258,11 @@ struct RecentRow: View {
     let record: RoutingRecord
 
     private var currentProfile: String { record.finalProfileName }
+
+    /// The desktop app it was handed to, if it was.
+    private var app: LinkApp? {
+        if case let .app(app) = record.decision { app } else { nil }
+    }
 
     /// "Slack · 4 min ago · 0.6 ms"
     private var meta: String {
@@ -286,7 +321,11 @@ struct RecentRow: View {
                 .controlSize(.small)
                 .help("Re-open it in \(suggestion.profileName) and remember")
             }
-            ProfileChip(name: currentProfile)
+            if let app, record.correctedTo == nil {
+                AppChip(app: app)
+            } else {
+                ProfileChip(name: currentProfile)
+            }
             Menu {
                 correctionMenu
             } label: {
@@ -314,6 +353,31 @@ struct RecentRow: View {
     }
 
     @ViewBuilder private var correctionMenu: some View {
+        if let app { appMenu(app) } else { profileMenu }
+        Button("Copy URL") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(record.url.absoluteString, forType: .string)
+        }
+    }
+
+    /// Apps come ahead of rules, so a rule saved here would never apply: offer a one-time
+    /// browser open, and the switch itself.
+    @ViewBuilder private func appMenu(_ app: LinkApp) -> some View {
+        Section("Open in a browser instead…") {
+            ForEach(profiles.names, id: \.self) { name in
+                Button(name) { Task { await router.correct(recordID: record.id, to: name, key: nil) } }
+            }
+        }
+        if router.opensInApp(app) {
+            Button("Stop Opening \(app.displayName) Links in the App") { router.setOpensInApp(app, false) }
+        }
+        Divider()
+        Button("Open again in \(currentProfile)") {
+            Task { await router.openAgain(recordID: record.id) }
+        }
+    }
+
+    @ViewBuilder private var profileMenu: some View {
         let urlOptions = LinkFeatures(url: record.url)?.correctionOptions ?? []
         let options = urlOptions + (record.source.map { [RuleKey.app($0)] } ?? [])
         let suggested = router.suggestedCorrectionKey(for: record)
@@ -337,10 +401,6 @@ struct RecentRow: View {
             Task { await router.openAgain(recordID: record.id) }
         }
         Button("Edit What Each Profile Is For…") { MenuNavigation.shared.tab = .profiles }
-        Button("Copy URL") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(record.url.absoluteString, forType: .string)
-        }
     }
 }
 

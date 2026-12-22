@@ -58,6 +58,8 @@ enum Snapshots {
         let records = [
             RoutingRecord(url: url("https://app.example-bank.com/e/er"), date: now.addingTimeInterval(-16), profileName: "Work",
                           decision: .rule(id: appRule.id, label: appRule.key.label), latencyMilliseconds: 0.6, sourceApp: slack),
+            RoutingRecord(url: url("https://zoom.us/j/1234567890"), date: now.addingTimeInterval(-25), profileName: "Zoom",
+                          decision: .app(.zoom), latencyMilliseconds: 0.4, sourceApp: slack),
             RoutingRecord(url: url("https://trk.email.shop.example/c/m"), date: now.addingTimeInterval(-36), profileName: "Work",
                           decision: .rule(id: appRule.id, label: appRule.key.label), latencyMilliseconds: 1.0, sourceApp: slack,
                           learnedRuleID: moved.id, correctedTo: "Personal"),
@@ -87,7 +89,7 @@ enum Snapshots {
         .frame(width: 460)
         .environmentObject(Router.shared)
         .environmentObject(rules)
-        writeBothAppearances(list, size: NSSize(width: 460, height: 560), to: directory, name: "menu-recent")
+        writeBothAppearances(list, size: NSSize(width: 460, height: 620), to: directory, name: "menu-recent")
     }
 
     /// The Rules tab with made-up rules and usage (call after renderRecent, which adds rules).
@@ -216,6 +218,7 @@ enum Snapshots {
 
     /// The whole Settings tab, unscrolled, to judge its density.
     static func renderSettings(to directory: URL) {
+        AppSettings.shared.openInApps = [.zoom, .spotify]
         for (advanced, name, height) in [(false, "settings", 760.0), (true, "settings-advanced", 1100.0)] {
             let view = SettingsView(showsAdvanced: advanced)
                 .frame(width: 460, height: height)

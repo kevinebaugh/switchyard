@@ -2,6 +2,12 @@
 
 All notable changes to Switchyard. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- **Links can open in desktop apps.** Zoom meetings in Zoom, and the same for Figma, Microsoft Teams, Linear, Spotify, Apple Music and Apple Podcasts. Turn them on in Settings → General → "Open links in apps"; all are off until you do, and Recent offers once when a matching link comes through. Your rules file is unchanged, so Macs on 2.0 keep syncing.
+- **The API key field is visible, and can't remove your key by accident.** A saved key says so, with Replace… and Remove… (which asks first).
+- The confidence slider snaps to its default, marked under the track.
+
 ## [2.0.2] - 2026-11-02
 
 - **Calmer Settings:** General, Jev and Support up front; the confidence threshold, rules folder, Test a link, Copy Diagnostics and Run Setup Again move under **Advanced**. Version, Check for Updates… and About share one row at the bottom.

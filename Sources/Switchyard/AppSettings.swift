@@ -130,6 +130,12 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(askWhenUnsure, forKey: SettingsKey.askWhenUnsure.rawValue) }
     }
 
+    /// Desktop apps that open their own links, ahead of any rule. Names this version doesn't know
+    /// are dropped on the next change.
+    @Published var openInApps: Set<LinkApp> {
+        didSet { defaults.set(openInApps.map(\.rawValue).sorted(), forKey: SettingsKey.openInApps.rawValue) }
+    }
+
     @Published var onboardingCompleted: Bool {
         didSet { defaults.set(onboardingCompleted, forKey: SettingsKey.onboardingCompleted.rawValue) }
     }
@@ -151,6 +157,7 @@ final class AppSettings: ObservableObject {
         notifyLowConfidence = defaults.object(forKey: SettingsKey.notifyLowConfidence.rawValue) as? Bool ?? false
         profileDescriptions = defaults.dictionary(forKey: SettingsKey.profileDescriptions.rawValue) as? [String: String] ?? [:]
         onboardingCompleted = defaults.bool(forKey: SettingsKey.onboardingCompleted.rawValue)
+        openInApps = Set((defaults.stringArray(forKey: SettingsKey.openInApps.rawValue) ?? []).compactMap(LinkApp.init(rawValue:)))
         askWhenUnsure = defaults.object(forKey: SettingsKey.askWhenUnsure.rawValue) as? Bool ?? true
         jevTrust = defaults.data(forKey: SettingsKey.jevTrust.rawValue).flatMap { try? JSONDecoder().decode(JevTrust.self, from: $0) }
 

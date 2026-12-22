@@ -4,7 +4,7 @@ import RouterCore
 
 private let log = Logger(subsystem: "com.kevinebaugh.switchyard", category: "router")
 
-/// rule → Jev → open → record → learn.
+/// app → rule → Jev → open → record → learn.
 @MainActor
 final class Router: ObservableObject {
     static let shared = Router()
@@ -24,6 +24,7 @@ final class Router: ObservableObject {
     /// One notification per stretch without Jev, on the first link it affects.
     private var outageNotified = false
     private var isCatchingUp = false
+    private var appLinkGuard = AppLinkGuard()
     /// The selected browser's adapter (Dia via AppleScript, Chrome & co. via their profile flag).
     var browser: BrowserAdapter { Browsers.adapter(for: settings.browser) }
 
@@ -174,6 +175,12 @@ final class Router: ObservableObject {
         let started = clock.now
         touchActivity()
 
+        if forcedProfile == nil, let match = appMatch(for: url),
+           appLinkGuard.allows(match, link: url, from: source?.bundleID),
+           await openInApp(match, link: url, source: source, started: started) {
+            return
+        }
+
         var verdict: Verdict
         let features = LinkFeatures(url: url)
         let scopes = (features?.correctionOptions ?? []) + (source.map { [RuleKey.app($0)] } ?? [])
@@ -295,6 +302,57 @@ final class Router: ObservableObject {
             notifier.notify(about: record)
         }
         SupportReminder.shared.linkRouted()
+    }
+
+    // MARK: Desktop apps
+
+    /// The desktop app this link opens in, when that app is turned on and installed.
+    func appMatch(for url: URL) -> LinkApp.Match? {
+        guard !settings.openInApps.isEmpty, let match = LinkApp.match(url),
+              settings.openInApps.contains(match.app), AppLinkOpener.applicationURL(for: match.app) != nil else { return nil }
+        return match
+    }
+
+    /// Hands the link to its app and records it. False when that failed: the link is then routed
+    /// to a browser as usual, so it's never lost.
+    private func openInApp(_ match: LinkApp.Match, link url: URL, source: SourceApp?, started: ContinuousClock.Instant) async -> Bool {
+        let milliseconds = started.duration(to: ContinuousClock.now).milliseconds
+        // Before opening: the app can send the link back before the open returns.
+        appLinkGuard.recordHandover(of: url)
+        do {
+            try await AppLinkOpener.open(match)
+        } catch {
+            log.error("Couldn't open \(match.app.displayName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        let record = RoutingRecord(url: url, profileName: match.app.displayName, decision: .app(match.app),
+                                   latencyMilliseconds: milliseconds, sourceApp: source)
+        status = "\(url.displayHost) → \(record.profileName) (\(record.decision.badge), \(record.latencyLabel))"
+        history.add(record)
+        refreshSuggestion()
+        SupportReminder.shared.linkRouted()
+        return true
+    }
+
+    /// "Open Zoom links in the Zoom app?", at the top of Recent.
+    @Published private(set) var appLinkSuggestion: LinkApp?
+
+    private var dismissedAppLinks: Set<String> {
+        get { Set(AppEnvironment.defaults.stringArray(forKey: SettingsKey.dismissedAppLinkSuggestions.rawValue) ?? []) }
+        set { AppEnvironment.defaults.set(newValue.sorted(), forKey: SettingsKey.dismissedAppLinkSuggestions.rawValue) }
+    }
+
+    func opensInApp(_ app: LinkApp) -> Bool { settings.openInApps.contains(app) }
+
+    /// Turning one off also means not offering it again.
+    func setOpensInApp(_ app: LinkApp, _ enabled: Bool) {
+        if enabled {
+            settings.openInApps.insert(app)
+        } else {
+            settings.openInApps.remove(app)
+            dismissedAppLinks.insert(app.rawValue)
+        }
+        refreshSuggestion()
     }
 
     /// A rule's verdict for this link, if any rule covers it.
@@ -547,6 +605,14 @@ final class Router: ObservableObject {
 
     func openAgain(recordID: UUID) async {
         guard let record = history.record(id: recordID) else { return }
+        if case .app = record.decision, record.correctedTo == nil {
+            if let match = LinkApp.match(record.url) {
+                appLinkGuard.recordHandover(of: record.url)
+                if (try? await AppLinkOpener.open(match)) != nil { return }
+            }
+            _ = await open(record.url, in: fallbackProfileName)
+            return
+        }
         _ = await open(record.url, in: record.finalProfileName)
     }
 
@@ -579,6 +645,11 @@ final class Router: ObservableObject {
         let dismissedDomains = Set(AppEnvironment.defaults.stringArray(forKey: SettingsKey.dismissedDomainSuggestions.rawValue) ?? [])
         let domain = DomainRuleSuggestion.suggest(rules: rules.browserRules, dismissed: dismissedDomains)
         if domain != domainSuggestion { domainSuggestion = domain }
+
+        let dismissedApps = dismissedAppLinks
+        let candidates = AppLinkOpener.installed.filter { !settings.openInApps.contains($0) && !dismissedApps.contains($0.rawValue) }
+        let appLink = AppLinkSuggestion.suggest(records: history.records, candidates: Set(candidates))
+        if appLink != appLinkSuggestion { appLinkSuggestion = appLink }
     }
 
     // MARK: Domain suggestions

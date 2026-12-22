@@ -26,20 +26,36 @@ Inspired by [jdsimcoe/dia-router](https://github.com/jdsimcoe/dia-router), which
 
 Setup starts with one browser. Add more in **Settings → General → Browsers**: every profile of every browser there becomes a destination, in the picker, in corrections, and for Jev. Rules remember their browser, so removing one keeps its rules for later.
 
+## Apps
+
+Some links belong in a desktop app, not a browser. Turn apps on in **Settings → General → Open links in apps**, which lists the ones installed on your Mac. All are off to start with; when one of their links comes through, Recent offers once to turn that app on.
+
+| App | Links it opens |
+| --- | --- |
+| Zoom | Meeting links (`zoom.us/j/…`). Webinar, personal-room and registration links stay in the browser |
+| Figma | Files, designs, FigJam boards and slides |
+| Microsoft Teams | `teams.microsoft.com/l/…` |
+| Linear | Issues, projects, initiatives, documents, views and teams |
+| Spotify | Tracks, albums, artists, playlists, episodes and shows |
+| Apple Music, Apple Podcasts | Albums, songs, artists, playlists, stations; podcasts |
+
+An app that's on goes ahead of every rule. If it can't open a link, or sends it back ("open in browser"), the link is routed to a browser as usual.
+
 ## How a link is routed
 
 1. Switchyard is the default browser, so macOS hands it every `http`/`https` link.
-2. **Rules first.** The rules are held in memory, most specific wins, and a lookup takes microseconds with no network. A rule can match:
+2. **Apps, if you turned any on.** A Zoom meeting goes straight to Zoom (see [Apps](#apps)).
+3. **Then rules.** The rules are held in memory, most specific wins, and a lookup takes microseconds with no network. A rule can match:
    - a whole domain (`all of slack.com`)
    - an exact host (`acme.slack.com`)
    - a path prefix (`app.shortcut.com/acme`)
    - an identifying query parameter (`mail.google.com ?authuser=…`)
-3. **App rules.** A rule like "links from Slack → Work" routes every link clicked in that app. It beats rules Jev learned, but rules you made or corrected still win.
-4. **Otherwise, ask Jev.** One request, usually answered in 70–500 ms, asks two questions at once:
+4. **App rules.** A rule like "links from Slack → Work" routes every link clicked in that app. It beats rules Jev learned, but rules you made or corrected still win.
+5. **Otherwise, ask Jev.** One request, usually answered in 70–500 ms, asks two questions at once:
    - Which profile should open this link? The options are your browser's profiles, with the descriptions from the Profiles tab.
    - Which part of the URL identifies the account? The answers are domain, subdomain, first path segment, query identifier, or "can't generalize".
    - Only the host, the first three path segments and the *names* of any query parameters are sent. Query values and fragments stay on your Mac, so a rule like `mail.google.com ?authuser=…` keeps its value and is matched locally.
-5. **Decide.** What happens depends on Jev's confidence:
+6. **Decide.** What happens depends on Jev's confidence:
 
    | Jev's answer | Result |
    | --- | --- |
@@ -50,7 +66,7 @@ Setup starts with one browser. Add more in **Settings → General → Browsers**
 
    **Offline, or on a network that can't reach Jev** (in-flight Wi-Fi before you sign in): links without a rule open in the fallback profile immediately instead of waiting. With no network that starts with the first link; on a network that can't reach Jev, the first link still waits out the 1.2 s. Switchyard checks again in the background, backing off from 5 seconds to every 5 minutes, and at once after a network change. When Jev is back, it asks about the links it opened without Jev (from the last day, up to 25). Confident answers learn rules, and links Jev says belonged elsewhere get a **Move to …** button. Nothing re-opens on its own.
 
-6. The browser opens the link in the chosen profile. Dia is asked through its AppleScript dictionary; Chrome and friends get `--profile-directory`, which the running browser picks up. Neither needs Accessibility permission or keyboard shortcuts.
+7. The browser opens the link in the chosen profile. Dia is asked through its AppleScript dictionary; Chrome and friends get `--profile-directory`, which the running browser picks up. Neither needs Accessibility permission or keyboard shortcuts.
 
 The browser is the source of truth for profiles: they're read from its `Local State`, and renames are followed automatically.
 
@@ -70,7 +86,7 @@ The browser is the source of truth for profiles: they're read from its `Local St
   - the TypeSafe API key (stored in Keychain)
   - the confidence threshold
   - a **Test** field that shows a decision without opening anything
-  - the rules folder, default browser, open at login, and notifications
+  - the rules folder, browsers, apps that open their own links, default browser, open at login, and notifications
 
 ## Notifications
 

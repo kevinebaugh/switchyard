@@ -17,6 +17,7 @@ Enforced by `Tests/RouterCoreTests/CompatibilityTests.swift`, which reads frozen
 
 - **Setting names never change meaning.** Every key is listed in `Sources/Switchyard/SettingsKey.swift`. To change what a setting means, a new key is added and the old one migrated once.
 - **Your API key** lives in the macOS Keychain, not in settings, and is never synced.
+- **Which apps open their own links** (Zoom, Figma…) stays on each Mac, since it depends on what's installed there. It isn't a rule and isn't in the synced rules file.
 - **Profile descriptions** stay on each Mac. They aren't in the synced rules file.
 
 ## Caches

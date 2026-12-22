@@ -173,11 +173,11 @@ public enum AppRuleSuggestion {
         return nil
     }
 
-    /// Fallbacks and explicit opens say nothing about intent unless the user corrected them.
+    /// Fallbacks, explicit opens and links handed to an app say nothing about intent unless the user corrected them.
     private static func counts(_ record: RoutingRecord) -> Bool {
         if record.correctedTo != nil { return true }
         switch record.decision {
-        case .fallback, .explicit: return false
+        case .fallback, .explicit, .app: return false
         default: return true
         }
     }

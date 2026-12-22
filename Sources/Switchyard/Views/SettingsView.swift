@@ -32,6 +32,7 @@ struct SettingsView: View {
         Form {
             Section("General") {
                 BrowsersSetting()
+                AppLinksSetting()
                 LabeledContent("Default browser") {
                     if isDefaultBrowser {
                         Label("Switchyard", systemImage: "checkmark.circle.fill")
@@ -327,6 +328,10 @@ struct SettingsView: View {
 
     private func runTest() {
         guard let url = URL(string: testURL.contains("://") ? testURL : "https://" + testURL) else { return }
+        if let match = router.appMatch(for: url) {
+            testResult = "→ \(match.app.displayName)   app"
+            return
+        }
         isTesting = true
         Task {
             let clock = ContinuousClock()
@@ -340,6 +345,31 @@ struct SettingsView: View {
             lines.append("would save: \(verdict.learn?.label ?? "nothing")")
             testResult = lines.joined(separator: "\n")
             isTesting = false
+        }
+    }
+}
+
+/// Which installed apps open their own links. One row; nothing when none of them is installed.
+private struct AppLinksSetting: View {
+    @EnvironmentObject private var router: Router
+    @EnvironmentObject private var settings: AppSettings
+
+    var body: some View {
+        let installed = AppLinkOpener.installed
+        let on = installed.filter(settings.openInApps.contains)
+        if !installed.isEmpty {
+            LabeledContent("Open links in apps") {
+                Menu(on.isEmpty ? "None" : on.count > 2 ? "\(on.count) apps" : on.map(\.displayName).joined(separator: ", ")) {
+                    ForEach(installed) { app in
+                        Toggle(app.displayName, isOn: Binding(
+                            get: { settings.openInApps.contains(app) },
+                            set: { router.setOpensInApp(app, $0) }
+                        ))
+                    }
+                }
+                .fixedSize()
+            }
+            .help("Zoom meetings in Zoom, and so on, instead of a browser. Goes ahead of any rule.")
         }
     }
 }

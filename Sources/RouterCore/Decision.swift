@@ -74,6 +74,8 @@ public enum Decision: Codable, Hashable, Sendable {
     case explicit
     /// No key, so Switchyard asked; `remembered` when the answer was saved as a rule.
     case asked(remembered: Bool)
+    /// Handed to a desktop app (Zoom, Figma…) instead of a browser; the record is named after it.
+    case app(LinkApp)
 
     /// A compact form for the status line and the log; the Recent list uses RoutingExplanation.
     public var badge: String {
@@ -84,6 +86,7 @@ public enum Decision: Codable, Hashable, Sendable {
         case let .fallback(reason): "↩︎ fallback · \(reason.label)"
         case .explicit: "manual"
         case .asked: "asked"
+        case .app: "app"
         }
     }
 
