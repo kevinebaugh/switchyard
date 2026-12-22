@@ -5,8 +5,9 @@
 #   appcast.xml                the update feed (signed with the Sparkle key in your keychain, or
 #                              the key file named by SPARKLE_ED_KEY_FILE)
 #   notes.md                   the GitHub release notes
-# Upload the first three to the GitHub release for v<version>; .github/workflows/release.yml
-# does all of this on a v* tag.
+# To release: add the version's CHANGELOG.md section, commit, tag v<version>, push both, wait for
+# CI to pass (its compiler can be older than yours), run this, then the command it prints.
+# .github/workflows/release.yml does the same on GitHub, started by hand.
 #
 # Needs a "Developer ID Application" identity (see build-app.sh) and notarization credentials,
 # either (preferred, works from any shell or CI) an App Store Connect API key:
@@ -113,5 +114,5 @@ echo
 echo "Release $version ready in $out:"
 (cd "$out" && shasum -a 256 *.dmg *.zip && ls appcast.xml)
 "$project_root/scripts/release-notes.sh" "$version" > "$out/notes.md"
-echo "Next: create the GitHub release v$version with notes.md, attaching the DMG, zip and appcast.xml"
-echo "(the release workflow does this on a v* tag)."
+echo "Next, from the project folder, publish it:"
+echo "  gh release create v$version --verify-tag --latest --title \"$app_name $version\" --notes-file build/release/notes.md build/release/$app_name-$version.dmg build/release/$app_name-$version.zip build/release/appcast.xml"

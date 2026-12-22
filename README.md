@@ -189,7 +189,7 @@ Jev knows only what your descriptions say, so they're the most important setting
 
 Setup drafts these for you (see above). A profile added later starts with a generic description if it's named `Work`, `Personal` or `Test`, and empty otherwise. Descriptions are stored on your Mac, not in the rules file.
 
-Releases are automated: add the version's section to `CHANGELOG.md`, then push a `v*` tag. `.github/workflows/release.yml` builds the universal app, signs and notarizes it, publishes the GitHub release with the DMG, zip and update feed (`appcast.xml`). The signing material lives in repository secrets, listed at the top of the workflow. `./scripts/release.sh` does the same build locally (it needs a Developer ID identity and notarization credentials; see the script's header).
+Releases are made on a Mac: add the version's section to `CHANGELOG.md`, push it with a `v*` tag, then run `./scripts/release.sh`. It builds the universal app, signs and notarizes it, and makes the DMG, zip and update feed (`appcast.xml`), then prints the command that publishes them. It needs a Developer ID identity and notarization credentials; see the script's header. `.github/workflows/release.yml` does the same on GitHub when started by hand on a tag.
 
 Without an Apple Development signing identity the app is ad-hoc signed. macOS may ask again for Automation and Keychain access after each rebuild. To use a stable identity, put `export SWITCHYARD_SIGNING_IDENTITY='Apple Development: …'` in `scripts/signing.local.zsh` (gitignored).
 
