@@ -22,7 +22,7 @@ import Testing
 
     @Test(arguments: [
         "https://zoom.us/pricing", "https://zoom.us/my/kev", "https://zoom.us/w/123?tk=x", "https://zoom.us/s/123",
-        "https://zoom.us/j/123?tk=token", "https://zoom.us/j/abc", "https://notzoom.us/j/123", "https://zoom.us.evil.example/j/123",
+        "https://zoom.us/j/123?tk=token", "https://zoom.us/j/abc", "https://zoom.us/j/%D9%A1%D9%A2", "https://zoom.us/j/%C2%B2", "https://notzoom.us/j/123", "https://zoom.us.evil.example/j/123",
         "https://www.figma.com/", "https://www.figma.com/settings", "https://www.figma.com/proto/KEY/Name",
         "https://teams.microsoft.com/v2/", "https://linear.app/pricing", "https://linear.app/acme/settings/account",
         "https://open.spotify.com/", "https://open.spotify.com/user/kev", "https://accounts.spotify.com/album/1",
@@ -46,6 +46,15 @@ import Testing
         var loop = AppLinkGuard()
         loop.recordHandover(of: match)
         #expect(!loop.allows(try #require(LinkApp.match(match.link)), from: nil))
+    }
+
+    /// Links come from anywhere, so odd ones must never crash.
+    @Test(arguments: ["https://zoom.us/j/123?pwd=%zz", "https://zoom.us/j/123?pwd=%", "https://zoom.us/j/123?pwd=a%20b%26c&pwd",
+                      "https://zoom.us/j/123?pwd=%F0%9F%98%80", "https://www.google.com/url?q=https://zoom.us/j/123?pwd%3D%25%F0%9F",
+                      "https://www.google.com/url?q=", "https://www.google.com/url?q=%00", "https://teams.microsoft.com/l/%2F%00/x",
+                      "https://open.spotify.com/album/%D9%A1", "https://linear.app/a%20b/issue/%25", "https://zoom.us//j//123"])
+    func oddLinksDontCrash(link: String) {
+        if let url = URL(string: link) { _ = LinkApp.match(url) }
     }
 
     @Test(arguments: ["https://www.google.com/url?q=https://example.com", "https://www.google.com/search?q=https://zoom.us/j/1",

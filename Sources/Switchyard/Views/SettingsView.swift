@@ -76,7 +76,17 @@ struct SettingsView: View {
 
             Section("Jev") {
                 LabeledContent("TypeSafe API key") {
-                    if router.hasAPIKey && !isReplacingKey {
+                    if router.hasAPIKey && confirmingKeyRemoval {
+                        // Inline: a dialog can close the menu it belongs to.
+                        HStack {
+                            Text("Remove it?")
+                            Button("Cancel") { confirmingKeyRemoval = false }
+                            Button("Remove Key", role: .destructive) {
+                                router.setAPIKey("")
+                                confirmingKeyRemoval = false
+                            }
+                        }
+                    } else if router.hasAPIKey && !isReplacingKey {
                         HStack {
                             Label("Saved in Keychain", systemImage: "checkmark.circle.fill")
                                 .foregroundStyle(.green)
@@ -101,10 +111,10 @@ struct SettingsView: View {
                         }
                     }
                 }
-                .confirmationDialog("Remove your TypeSafe key?", isPresented: $confirmingKeyRemoval) {
-                    Button("Remove Key", role: .destructive) { router.setAPIKey("") }
-                } message: {
+                if router.hasAPIKey && confirmingKeyRemoval {
                     Text("Switchyard will ask where new sites go instead of letting Jev pick. Your rules stay.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 if !router.hasAPIKey {
                     HStack {
