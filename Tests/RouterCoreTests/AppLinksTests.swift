@@ -6,8 +6,8 @@ import Testing
     private func url(_ string: String) -> URL { URL(string: string)! }
 
     @Test(arguments: [
-        ("https://zoom.us/j/1234567890", LinkApp.zoom, "zoommtg://zoom.us/join?confno=1234567890"),
-        ("https://acme.zoom.us/j/1234567890?pwd=a%2Bb.1&uname=x#success", .zoom, "zoommtg://acme.zoom.us/join?confno=1234567890&pwd=a%2Bb.1"),
+        ("https://zoom.us/j/1234567890", LinkApp.zoom, "zoomus://zoom.us/join?action=join&confno=1234567890"),
+        ("https://acme.zoom.us/j/1234567890?pwd=a%2Bb.1&uname=x#success", .zoom, "zoomus://acme.zoom.us/join?action=join&confno=1234567890&pwd=a%2Bb.1"),
         ("https://www.figma.com/design/KEY/Name?node-id=1-2", .figma, "https://www.figma.com/design/KEY/Name?node-id=1-2"),
         ("https://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d", .teams, "msteams://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d"),
         ("https://linear.app/acme/issue/ENG-123/title", .linear, "linear://linear.app/acme/issue/ENG-123/title"),

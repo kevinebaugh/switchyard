@@ -65,15 +65,16 @@ public enum LinkApp: String, CaseIterable, Codable, Sendable, Identifiable {
 
         switch self {
         case .zoom:
-            // acme.zoom.us/j/123?pwd=… → zoommtg://acme.zoom.us/join?confno=123&pwd=…
+            // acme.zoom.us/j/123?pwd=… → zoomus://acme.zoom.us/join?action=join&confno=123&pwd=…,
+            // which is what Zoom's own join page sends on a Mac (zoommtg:// is its Windows form).
             guard host == "zoom.us" || host.hasSuffix(".zoom.us"),
                   path.count == 2, path[0] == "j", !path[1].isEmpty, path[1].allSatisfy(\.isNumber) else { return nil }
             let query = components.percentEncodedQueryItems ?? []
             // A registrant's personal link carries a token only the web page knows how to use.
             guard !query.contains(where: { $0.name == "tk" }) else { return nil }
-            var items = [URLQueryItem(name: "confno", value: path[1])]
+            var items = [URLQueryItem(name: "action", value: "join"), URLQueryItem(name: "confno", value: path[1])]
             if let password = query.first(where: { $0.name == "pwd" }) { items.append(password) }
-            components.scheme = "zoommtg"
+            components.scheme = "zoomus"
             components.path = "/join"
             components.percentEncodedQueryItems = items
             components.fragment = nil
